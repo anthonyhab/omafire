@@ -35,7 +35,7 @@ identical() { cmp -s "$1" "$2"; }
 not() { ! "$@"; }
 no_owned_prefs() {   # prefs.js $1 has no omafire.* pref but the user's switches (ffKeptPrefs)
   ! grep 'user_pref("omafire\.' "$1" |
-    grep -qv -e '"omafire.scripts"' -e '"omafire.scripts.disabled"' -e '"omafire.pseudo-state"'
+    grep -v -e '"omafire.scripts"' -e '"omafire.scripts.disabled"' -e '"omafire.pseudo-state"' >/dev/null
 }
 same_tree() { diff -r "$1" "$2" >/dev/null; }
 fresh() {
@@ -53,8 +53,8 @@ fresh() {
 use_theme() {   # use_theme NAME: switch the sandbox's Omarchy theme
   local cur=$SB_HOME/.local/state/omarchy/current
   rm -rf "${cur:?}/theme"
-  if [[ $1 == "$THEME_NAME" ]]; then cp -rL "$LIVE_THEME" "$cur/theme"
-  else cp -rL "/usr/share/omarchy/themes/$1" "$cur/theme"; fi
+  if [[ $1 == "$THEME_NAME" ]]; then cp -RL "$LIVE_THEME" "$cur/theme"
+  else cp -RL "/usr/share/omarchy/themes/$1" "$cur/theme"; fi
   printf '%s\n' "$1" > "$cur/theme.name"
 }
 

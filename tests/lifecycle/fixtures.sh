@@ -6,7 +6,7 @@
 make_fixture() {
   local root=$1 home=$1/home ff=$1/home/.mozilla/firefox
   mkdir -p "$home/.local/state/omarchy/current" "$ff" "$home/.config/omarchy/hooks/theme-set.d"
-  cp -rL "$LIVE_THEME" "$home/.local/state/omarchy/current/theme"
+  cp -RL "$LIVE_THEME" "$home/.local/state/omarchy/current/theme"
   printf '%s\n' "$THEME_NAME" > "$home/.local/state/omarchy/current/theme.name"
   # An unrelated hook of the user's: must survive every operation.
   printf '#!/bin/sh\necho sentinel-hook\n' > "$home/.config/omarchy/hooks/theme-set.d/10-mine"
