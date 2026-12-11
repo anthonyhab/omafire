@@ -1,9 +1,9 @@
 # omafire: agent notes
 
 This repo lives inside the bundle checkout (`~/agent-home/firefox/omarchy-firefox-bundle`). Its AGENTS.md
-holds the project rules (design bar, fxlab, live profile, release); read it first. Work items are
-the bundle's, in muster repo `omarchy-firefox-bundle` (`.git/muster-repo` says so, so `muster add`
-here files there; old `omafire-…` ids still work).
+holds the project rules (design bar, fxlab, live profile, release); read it first. Old work items are
+the bundle's: history from muster, retired 2026-12-11, under repo `omarchy-firefox-bundle`
+(~/agent-home/CLAUDE.md says how to read one).
 
 ## Gate
 
