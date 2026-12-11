@@ -70,7 +70,7 @@ cat > "$FF_ROOT/profiles.ini" <<EOF
 [Profile0]
 Name=live
 IsRelative=1
-Path=live.default
+Path=live.default//./.
 
 [Profile1]
 Name=offline
@@ -86,6 +86,16 @@ Path=plain.default
 Name=listed-copy
 IsRelative=1
 Path=plain.default-backup
+
+[Profile5]
+Path=live.default-backup/
+
+[Profile6]
+Path=live.default-back-ovfs/./
+
+[Profile7]
+IsRelative=0
+Path=$FF_ROOT/live.default-backup-crashrecovery-20260919_072227//.
 EOF
 
 export HOME="$TEST_HOME"
@@ -193,7 +203,7 @@ chmod 311 "$PLAIN/chrome/omafire" "$PLAIN/chrome/omafire/src"
 if command -v fuse-overlayfs >/dev/null && [[ -w /dev/fuse ]]; then
   OVL_LOWER="$TEST_ROOT/ovl-lower" OVL_MOUNT="$PSD_RUN/user-firefox-ovl.default"
   mkdir -p "$OVL_LOWER/chrome" "$TEST_ROOT/ovl-upper" "$TEST_ROOT/ovl-work" "$OVL_MOUNT"
-  cp -r "$PLAIN/chrome/omafire" "$OVL_LOWER/chrome/omafire"   # an owned, older payload
+  cp -R "$PLAIN/chrome/omafire" "$OVL_LOWER/chrome/omafire"   # an owned, older payload
   printf '/* stale */\n' > "$OVL_LOWER/chrome/omafire/src/stale.css"
   fuse-overlayfs -o "lowerdir=$OVL_LOWER,upperdir=$TEST_ROOT/ovl-upper,workdir=$TEST_ROOT/ovl-work" "$OVL_MOUNT"
   ln -s "$OVL_MOUNT" "$FF_ROOT/ovl.default"

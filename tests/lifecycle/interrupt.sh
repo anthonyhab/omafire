@@ -66,7 +66,7 @@ prestate() {
     theme)
       sandbox "$PKG" omafire setup >/dev/null 2>&1
       rm -rf "${SB_HOME:?}/.local/state/omarchy/current/theme"
-      cp -rL /usr/share/omarchy/themes/catppuccin-latte "$SB_HOME/.local/state/omarchy/current/theme"
+      cp -RL /usr/share/omarchy/themes/catppuccin-latte "$SB_HOME/.local/state/omarchy/current/theme"
       echo catppuccin-latte > "$SB_HOME/.local/state/omarchy/current/theme.name" ;;
   esac
 }

@@ -26,6 +26,7 @@ func listProfiles(profilesFile, root string) []string {
 		if relative {
 			full = root + "/" + path
 		}
+		full = trimProfileSuffix(full)
 		if !seen[full] {
 			seen[full] = true
 			profiles = append(profiles, full)
@@ -48,6 +49,23 @@ func listProfiles(profilesFile, root string) []string {
 	}
 	flush()
 	return profiles
+}
+
+// Trailing slashes and /. hide psd copy names and make lstat follow a
+// live profile symlink. Leave internal components alone: cleaning ".."
+// across a symlink can select a different directory.
+func trimProfileSuffix(path string) string {
+	for {
+		path = strings.TrimRight(path, "/")
+		if path == "" {
+			return "/"
+		}
+		parent, ok := strings.CutSuffix(path, "/.")
+		if !ok {
+			return path
+		}
+		path = parent
+	}
 }
 
 // cTrim trims C's isspace set, and only that.
