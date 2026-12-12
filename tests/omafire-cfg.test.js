@@ -71,4 +71,24 @@ assert.deepStrictEqual(start({ "omafire.managed": true, "omafire.pseudo-state": 
 assert.deepStrictEqual(
   start({ "omafire.managed": true, "omafire.pseudo-state": true, "omafire.scripts": false }).actors, []);
 
+const scheme = fs.readFileSync(path.join(__dirname, "../chrome/site-scheme.sys.mjs"), "utf8");
+const context = { ChromeUtils: { defineESModuleGetters() {} } };
+vm.runInNewContext(scheme.replace("export const", "const"), context);
+context.follow({ modes: { "example.org": "light" } });
+for (const [initial, during, after] of [
+  [["none", "none"], ["light", "inactive"], ["none", "none"]],
+  [["dark", "active"], ["light", "inactive"], ["dark", "active"]],
+  [["light", "inactive"], ["light", "inactive"], ["light", "inactive"]],
+  [["none", "none"], ["dark", "active"], ["dark", "active"]],
+]) {
+  const bc = { browserId: 1, prefersColorSchemeOverride: initial[0], forcedColorsOverride: initial[1] };
+  const overrides = () => [bc.prefersColorSchemeOverride, bc.forcedColorsOverride];
+  context.want(bc, { scheme: "https", host: "example.org" });
+  context.apply(bc);
+  assert.deepStrictEqual(overrides(), ["light", "inactive"]);
+  [bc.prefersColorSchemeOverride, bc.forcedColorsOverride] = during;
+  context.want(bc, { scheme: "https", host: "other.example" });
+  assert.deepStrictEqual(overrides(), after);
+}
+
 console.log("omafire-cfg.test.js: ok");
