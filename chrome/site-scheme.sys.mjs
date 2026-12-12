@@ -37,8 +37,8 @@ let state = {modes: {}, enabled: true};
 let reading = 0;
 const wants = new Set();      // browserIds whose latest top-level load is a Light site
 const unforce = new Set();    // browserIds whose latest top-level load is an Off or Light site
-const ours = new WeakSet();   // browsing contexts whose scheme override is ours
-const oursForced = new WeakSet();   // and whose forced-colours override is
+const ours = new WeakMap();   // browsing contexts whose scheme override is ours
+const oursForced = new WeakMap();   // and whose forced-colours override is
 
 function follow(next) {
   state = {...state, ...next};
@@ -88,25 +88,30 @@ function apply(bc) {
   }
   if (wants.has(bc.browserId)) {
     if (bc.prefersColorSchemeOverride !== "light") {
+      ours.set(bc, bc.prefersColorSchemeOverride);
       bc.prefersColorSchemeOverride = "light";
     }
-    ours.add(bc);
   } else if (ours.has(bc)) {
+    if (bc.prefersColorSchemeOverride === "light") {
+      bc.prefersColorSchemeOverride = ours.get(bc);
+    }
     ours.delete(bc);
-    bc.prefersColorSchemeOverride = "none";
   }
   if (unforce.has(bc.browserId) && inactive !== false) {
     if (bc.forcedColorsOverride !== "inactive") {
+      const previous = bc.forcedColorsOverride;
       bc.forcedColorsOverride = "inactive";
       // (an enum value Firefox doesn't know is dropped without an error)
       inactive = bc.forcedColorsOverride === "inactive";
-    }
-    if (inactive) {
-      oursForced.add(bc);
+      if (inactive) {
+        oursForced.set(bc, previous);
+      }
     }
   } else if (oursForced.has(bc)) {
+    if (bc.forcedColorsOverride === "inactive") {
+      bc.forcedColorsOverride = oursForced.get(bc);
+    }
     oursForced.delete(bc);
-    bc.forcedColorsOverride = "none";
   }
 }
 
