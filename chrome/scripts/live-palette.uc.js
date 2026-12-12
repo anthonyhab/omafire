@@ -150,6 +150,7 @@
           swapWindowSheet(css.window);
           await painted();
           pagePalette(css.contentText);
+          publishPalette();
           if (swap(CURRENT, css.everywhere)) {
             // the new tab page reads its text colours from the sheet
             Services.obs.notifyObservers(null, APPLIED);
@@ -166,6 +167,16 @@
   // Web content processes never see string prefs, so it reaches them as a
   // variable in a user sheet too, and follows the opacity setting live.
   const ALPHA = "omafire.transparency";
+  function publishPalette() {
+    const roles = {canvas: "browser.display.background_color", ink: "browser.display.foreground_color",
+      link: "browser.anchor_color", visited: "browser.visited_color"};
+    const values = Object.entries(roles).map(([name, pref]) => {
+      const value = Services.prefs.getStringPref(pref, "");
+      return /^#[0-9a-f]{6}$/i.test(value) ? `--omafire-${name}:${value} !important;` : "";
+    });
+    swap("omafire.internal.cinder-palette-sheet", `:root > [data-cinder-palette] { ${values.join(" ")} }`);
+  }
+  publishPalette();
   function glassAlpha() {
     const v = parseFloat(Services.prefs.getStringPref(ALPHA, ""));
     swap("omafire.internal.glass-alpha-sheet",

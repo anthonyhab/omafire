@@ -91,4 +91,21 @@ for (const [initial, during, after] of [
   assert.deepStrictEqual(overrides(), after);
 }
 
+const tab = {browserId: 2, prefersColorSchemeOverride: "none", forcedColorsOverride: "none"};
+for (const [renderer, host, scheme, forced] of [
+  ["auto", "example.org", "light", "inactive"],
+  ["native", "example.org", "light", "none"],
+  ["adaptive", "example.org", "none", "none"],
+  ["adaptive", "light.example", "light", "none"],
+  ["auto", "light.example", "none", "none"],
+]) {
+  context.follow({renderer, adaptiveModes: {"light.example": "light"}});
+  context.want(tab, {scheme: "https", host});
+  assert.deepStrictEqual([tab.prefersColorSchemeOverride, tab.forcedColorsOverride], [scheme, forced]);
+}
+const stock = {browserId: 3, get forcedColorsOverride() { return "none"; }, set forcedColorsOverride(value) {}};
+context.want(stock, {scheme: "https", host: "example.org"});
+assert.strictEqual(stock.forcedColorsOverride, "none");
+assert.strictEqual(stock.prefersColorSchemeOverride, "light");
+
 console.log("omafire-cfg.test.js: ok");

@@ -43,9 +43,11 @@ const oursForced = new WeakMap();   // and whose forced-colours override is
 function follow(next) {
   state = {...state, ...next};
   // (Cinder switched off everywhere hands the colours back to Firefox)
-  const modes = state.enabled === false ? {} : state.modes || {};
+  const selected = state.renderer === "adaptive" ? state.adaptiveModes : state.modes;
+  const modes = state.enabled === false ? {} : selected || {};
   light = new Set(Object.keys(modes).filter((host) => modes[host] === "light"));
-  unforced = new Set(Object.keys(modes).filter((host) => modes[host] === "light" || modes[host] === "off"));
+  unforced = new Set(state.renderer === "native" || state.renderer === "adaptive" ? [] :
+    Object.keys(modes).filter((host) => modes[host] === "light" || modes[host] === "off"));
 }
 
 async function read() {
@@ -55,9 +57,9 @@ async function read() {
     return;
   }
   const db = await lazy.ExtensionStorageIDB.open(lazy.ExtensionStorageIDB.getStoragePrincipal(extension));
-  const {modes = {}, enabled = true} = await db.get(["modes", "enabled"]);
+  const {modes = {}, adaptiveModes = {}, renderer = "auto", enabled = true} = await db.get(["modes", "adaptiveModes", "renderer", "enabled"]);
   if (n === reading) {
-    follow({modes, enabled});
+    follow({modes, adaptiveModes, renderer, enabled});
   }
 }
 
@@ -166,7 +168,7 @@ export const OmafireSiteScheme = {
     // parent after this notice (one IPC channel) but before a read would.
     lazy.ExtensionStorageIDB.addOnChangedListener(CINDER, (changes) => {
       const next = {};
-      for (const key of ["modes", "enabled"]) {
+      for (const key of ["modes", "adaptiveModes", "renderer", "enabled"]) {
         if (key in changes) {
           const value = changes[key].newValue;
           next[key] = value?.deserialize ? value.deserialize(globalThis) : value;
@@ -185,7 +187,7 @@ export const OmafireSiteScheme = {
     lazy.Management.on("shutdown", (event, extension) => {
       if (extension.id === CINDER) {
         reading++;
-        follow({modes: {}});
+        follow({modes: {}, adaptiveModes: {}, enabled: false});
       }
     });
     refresh();
