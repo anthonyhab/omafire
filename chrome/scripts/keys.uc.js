@@ -131,7 +131,7 @@
       }
     });
     keyset.append(key);
-    active.push(`${chord}  ${action.label}`);
+    active.push({chord, label: action.label});
   }
   document.documentElement.append(keyset);
 

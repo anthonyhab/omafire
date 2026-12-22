@@ -52,7 +52,8 @@
     return Math.max(Number.isFinite(v) && v >= 0.5 && v <= 1 ? v : 0.85, glassFloor());
   };
 
-  // Rows in order. `when` greys a row out where the theme ignores it.
+  // Rows in order. Where the theme ignores one (`when`), what it `needs`
+  // stands in for its control; `hint` says more, on hover.
   const ROWS = [
     {heading: "Layout"},
     {
@@ -83,7 +84,7 @@
       read: () => get("sidebar.position_start", true),
       write: v => set("sidebar.position_start", v), moves: true,
       when: vertical,
-      hint: "With vertical tabs.",
+      needs: "vertical tabs",
     },
     {
       label: "Launcher", kind: "choice", prefs: ["omafire.launcher"],
@@ -91,7 +92,7 @@
       read: () => get("omafire.launcher", "drop") === "center" ? "center" : "drop",
       write: v => set("omafire.launcher", v),
       when: () => layout() === "sidebar",
-      hint: "In the sidebar layout.",
+      needs: "the sidebar toolbar",
     },
     {
       label: "Density", kind: "choice", prefs: ["browser.uidensity"],
@@ -105,32 +106,35 @@
       read: () => get("omafire.compact", false),
       write: v => set("omafire.compact", v),
       when: () => layout() === "sidebar",
-      hint: "The sidebar disappears until you reach for it. In the sidebar layout.",
+      needs: "the sidebar toolbar",
+      hint: "The sidebar disappears until you reach for it.",
     },
     {
       label: "Floating page", kind: "toggle", prefs: ["omafire.chrome-gap"],
       read: () => get("omafire.chrome-gap", false),
       write: v => set("omafire.chrome-gap", v),
       when: () => layout() === "top",
-      hint: "Always, in the sidebar layout.",
+      needs: () => layout() === "sidebar" ? "always, in this layout" : "toolbar on top",
     },
     {heading: "Look"},
     {
       label: "Glass", kind: "toggle", prefs: ["omafire.translucency"],
       read: () => get("omafire.translucency", false),
-      write: v => set("omafire.translucency", v),
+      write: v => set("omafire.translucency", v), moves: true,
     },
     {
       label: "Opacity", kind: "range", prefs: ["omafire.transparency"],
       read: glassAlpha, min: glassFloor,
       write: v => set("omafire.transparency", v.toFixed(2)),
       when: () => get("omafire.translucency", false),
+      needs: "glass",
     },
     {
       label: "Glass pages", kind: "toggle", prefs: ["omafire.glass-pages"],
       read: () => get("omafire.glass-pages", false),
       write: v => set("omafire.glass-pages", v),
       when: () => get("omafire.translucency", false),
+      needs: "glass",
       hint: "Pages show the desktop behind them. Needs Cinder.",
     },
     {
@@ -143,6 +147,7 @@
       read: () => get("omafire.tab-numbers-hold", false),
       write: v => set("omafire.tab-numbers-hold", v),
       when: () => get("omafire.tab-numbers", false),
+      needs: "tab numbers",
       hint: "Show them only while Alt is held; Alt, then digits, switches on release.",
     },
     {
@@ -166,94 +171,148 @@
 
   // ---- the panel ----------------------------------------------------------
 
+  // Drawn here, not with moz-toggle and a stock slider: those stay round.
+  // Cinder's panel has the same parts (its popup.css): capital labels on a
+  // hairline, choices as words, the switch and its spring.
   const STYLE = `
-    /* An on toggle is the palette's accent, as on Firefox's Settings pages
-     * under the theme. moz-toggle declares its colours on its :host, which
-     * a rule on the element itself outranks. */
-    #${VIEW_ID} moz-toggle {
-      --toggle-background-color-pressed: var(--oc-accent-mark, AccentColor);
-      --toggle-background-color-pressed-hover: var(--oc-accent-mark, AccentColor);
-      --toggle-background-color-pressed-active: var(--oc-accent-mark, AccentColor);
-      --toggle-dot-background-color-on-pressed: var(--oc-frame, Canvas);
-      --focus-outline-color: var(--oc-focus, AccentColor);
-    }
     #${VIEW_ID} .omafire-body {
+      --ink-3: var(--oc-text-dim, color-mix(in srgb, currentColor 62%, transparent));
+      --line: var(--oc-line, color-mix(in srgb, currentColor 11%, transparent));
+      --line-2: var(--oc-line-strong, color-mix(in srgb, currentColor 22%, transparent));
+      --accent: var(--oc-accent-mark, AccentColor);
+      --glow: color-mix(in srgb, var(--accent) 16%, transparent);
+      /* (on is never dimmer than off, whatever grey the accent is) */
+      --lead: color-mix(in srgb, var(--accent), var(--oc-text, currentColor) 45%);
+      --fast: var(--oc-fast, 120ms) cubic-bezier(.2, 0, 0, 1);
+      --spring: linear(0, .24 9%, .7 20%, 1.06 31%, 1.1 37%, 1.03 49%, .99 61%, 1);
       display: flex;
+      flex: 0 1 auto;
       flex-direction: column;
-      gap: 4px;
-      padding: 4px 8px 8px;
+      padding: 0 12px 8px;
     }
     #${VIEW_ID} .omafire-heading {
-      margin: 8px 0 0;
-      font-weight: 600;
+      margin: 0;
+      padding-top: 12px;
+      font-size: 11px;
+      font-weight: 400;
+      line-height: 24px;
+      letter-spacing: .08em;
+      text-transform: uppercase;
+      color: var(--ink-3);
     }
-    /* Label, then the control at the end. A label keeps its width: where
-     * the font leaves no room beside it (a wide monospace and the
-     * three-way Toolbar choice), the control wraps to a line of its own,
-     * still at the end, instead of running into the label. */
+    #${VIEW_ID} .omafire-heading:not(:first-child) {
+      margin-top: 8px;
+      border-top: 1px solid var(--line);
+    }
+    /* Every row is one pitch, whatever its control or without one. Where
+     * the font leaves a label no room beside its choices, they take a line
+     * of their own, still at the end. */
     #${VIEW_ID} .omafire-row {
       display: flex;
       flex-wrap: wrap;
       align-items: center;
-      column-gap: 12px;
-      min-height: 32px;
+      justify-content: end;
+      column-gap: 16px;
+      min-height: 28px;
+      line-height: 16px;
     }
-    #${VIEW_ID} .omafire-row > label { flex: 1 0 auto; }
-    #${VIEW_ID} .omafire-row > :nth-child(2) { margin-inline-start: auto; }
-    #${VIEW_ID} .omafire-row[disabled] { opacity: 0.45; }
-    /* A row's hint says why it is off, so it shows only then. */
-    #${VIEW_ID} .omafire-hint {
-      flex-basis: 100%;
-      margin-top: -4px;
+    #${VIEW_ID} .omafire-row > :first-child { flex: 1 0 auto; }
+    #${VIEW_ID} .omafire-row > .omafire-needs {
+      color: var(--ink-3);
+      font-size: 11px;
     }
-    #${VIEW_ID} .omafire-row:not([disabled]) > .omafire-hint { display: none; }
-    #${VIEW_ID} .omafire-seg {
-      display: inline-flex;
-      border: 1px solid var(--oc-line, color-mix(in srgb, currentColor 15%, transparent));
-      border-radius: var(--oc-radius-small, 4px);
-      overflow: hidden;
-    }
+    #${VIEW_ID} .omafire-row[disabled] > :first-child { color: var(--ink-3); }
+    /* A choice: its words, the one in use at full strength on a line in
+     * the accent. */
+    #${VIEW_ID} .omafire-seg { display: flex; gap: 16px; }
     #${VIEW_ID} .omafire-seg > button {
       appearance: none;
+      position: relative;
       margin: 0;
       border: 0;
-      padding: 4px 10px;
-      background: transparent;
-      color: inherit;
+      padding: 4px 0;
+      background: none;
+      color: var(--ink-3);
       font: inherit;
+      transition: color var(--fast);
     }
-    #${VIEW_ID} .omafire-seg > button + button {
-      border-inline-start: 1px solid var(--oc-line, color-mix(in srgb, currentColor 15%, transparent));
+    #${VIEW_ID} .omafire-seg > button::after {
+      content: "";
+      position: absolute;
+      inset: auto 0 2px;
+      height: 1px;
+      background: var(--accent);
+      scale: 0 1;
+      transition: scale 220ms cubic-bezier(.2, 0, 0, 1);
     }
-    #${VIEW_ID} .omafire-seg > button:hover {
-      background: var(--oc-hover, color-mix(in srgb, currentColor 8%, transparent));
+    #${VIEW_ID} .omafire-seg > button:is(:hover, [aria-pressed="true"]) { color: inherit; }
+    #${VIEW_ID} .omafire-seg > button[aria-pressed="true"]::after { scale: 1; }
+    /* The switch: a square thumb 3px clear of its hairline wherever it
+     * rests, leaning on hover, stretching on press, home on a spring. */
+    #${VIEW_ID} .omafire-switch {
+      appearance: none;
+      position: relative;
+      flex: none;
+      box-sizing: border-box;
+      width: 28px;
+      height: 16px;
+      margin: 0;
+      border: 1px solid var(--line-2);
+      background: linear-gradient(var(--glow), var(--glow)) no-repeat 0 0 / 0 100%;
+      transition: border-color var(--fast), background-size 260ms cubic-bezier(.2, 0, 0, 1);
     }
-    #${VIEW_ID} .omafire-seg > button[aria-pressed="true"] {
-      /* A selection is a fill on the strong hairline, the theme's box
-       * language: no accent bar. */
-      background: var(--oc-selected, color-mix(in srgb, currentColor 12%, transparent));
-      box-shadow: inset 0 0 0 1px var(--oc-line-strong, color-mix(in srgb, currentColor 30%, transparent));
+    #${VIEW_ID} .omafire-switch::before {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 8px;
+      height: 8px;
+      background: var(--ink-3);
+      transition: translate 420ms var(--spring), width 140ms cubic-bezier(.2, 0, 0, 1), background-color var(--fast);
     }
-    #${VIEW_ID} .omafire-seg > button:focus-visible,
-    #${VIEW_ID} input[type="range"]:focus-visible {
+    #${VIEW_ID} .omafire-row:hover > .omafire-switch:not(:checked) { border-color: var(--ink-3); }
+    #${VIEW_ID} .omafire-row:hover > .omafire-switch::before { translate: 2px; }
+    #${VIEW_ID} .omafire-switch:active::before { width: 12px; }
+    #${VIEW_ID} .omafire-switch:checked {
+      border-color: var(--accent);
+      background-size: 100% 100%;
+    }
+    #${VIEW_ID} .omafire-switch:checked::before { translate: 12px; background: var(--lead); }
+    #${VIEW_ID} .omafire-row:hover > .omafire-switch:checked::before { translate: 10px; }
+    #${VIEW_ID} .omafire-row:hover > .omafire-switch:checked:active::before { translate: 8px; }
+    /* The slider: the switch's thumb on a hairline, lit up to it. */
+    #${VIEW_ID} .omafire-range { display: flex; align-items: center; gap: 12px; }
+    #${VIEW_ID} .omafire-range > input {
+      appearance: none;
+      width: 128px;
+      height: 16px;
+      margin: 0;
+      background: none;
+    }
+    #${VIEW_ID} .omafire-range > input::-moz-range-track { height: 1px; background: var(--line-2); }
+    #${VIEW_ID} .omafire-range > input::-moz-range-progress { height: 1px; background: var(--accent); }
+    #${VIEW_ID} .omafire-range > input::-moz-range-thumb {
+      box-sizing: border-box;
+      width: 8px;
+      height: 8px;
+      border: 0;
+      border-radius: 0;
+      background: var(--lead);
+      transition: scale 220ms var(--spring);
+    }
+    #${VIEW_ID} .omafire-range > input:hover::-moz-range-thumb { scale: 1.25; }
+    #${VIEW_ID} .omafire-range > output { min-width: 4ch; font-variant-numeric: tabular-nums; text-align: end; }
+    #${VIEW_ID} .omafire-row :is(button, input):focus-visible {
       outline: 1px solid var(--oc-focus, AccentColor);
-      outline-offset: -1px;
+      outline-offset: 1px;
     }
-    #${VIEW_ID} .omafire-range {
-      display: inline-flex;
-      align-items: center;
-      gap: 8px;
-    }
-    #${VIEW_ID} .omafire-range > input { width: 112px; margin: 0; }
-    #${VIEW_ID} .omafire-range > output {
-      min-width: 3ch;
-      font-variant-numeric: tabular-nums;
-      text-align: end;
-    }
-    #${VIEW_ID} .omafire-keys {
-      margin: 8px 0 0;
-      opacity: 0.62;
-      white-space: pre-line;
+    #${VIEW_ID} .omafire-keys > .omafire-row > :last-child { color: var(--ink-3); }
+    /* (an author sheet's rows and controls outrank the hidden attribute) */
+    #${VIEW_ID} .omafire-body [hidden] { display: none; }
+    @media (prefers-reduced-motion: reduce) {
+      #${VIEW_ID} .omafire-body, #${VIEW_ID} .omafire-body * { transition-duration: 0s; }
+      #${VIEW_ID} .omafire-body ::before, #${VIEW_ID} .omafire-body ::after { transition-duration: 0s; }
     }
   `;
 
@@ -277,24 +336,11 @@
     }
   }
 
-  // Firefox's own toggle, so the panel matches its Settings page and the
-  // theme's bridge for them.
-  function loadToggle() {
-    if (customElements.get("moz-toggle")) {
-      return;
-    }
-    const script = h("script", {
-      type: "module",
-      src: "chrome://global/content/elements/moz-toggle.mjs",
-    });
-    document.documentElement.append(script);
-  }
-
   const renderers = [];
 
-  // Some settings move the app menu's button (toolbar, tabs, side). Firefox
-  // cannot keep a panel open while its anchor is laid out again, so those
-  // close the panel first, apply, and reopen it at the button's new place.
+  // Some settings move the app menu's button (toolbar, tabs, side) or make
+  // the window's surface anew (glass). Firefox cannot keep a panel open
+  // through either, so those close the panel first, apply, and reopen it.
   async function apply(row, value) {
     const panel = PanelUI.panel;
     if (!row.moves || panel.state !== "open") {
@@ -314,14 +360,14 @@
       return h("h2", {class: "omafire-heading"}, row.heading);
     }
     const id = `omafire-${row.prefs[0].replace(/\W/g, "-")}`;
-    const box = h("div", {class: "omafire-row"});
-    const label = h("label", {id: `${id}-label`}, row.label);
+    const box = h("div", {class: "omafire-row", title: row.hint});
+    const label = h("label", {id: `${id}-label`, for: row.kind === "toggle" ? id : null}, row.label);
     let control, render;
 
     if (row.kind === "toggle") {
-      control = h("moz-toggle", {"aria-labelledby": `${id}-label`});
-      control.addEventListener("toggle", () => apply(row, control.pressed));
-      render = () => { control.pressed = row.read(); };
+      control = h("input", {type: "checkbox", role: "switch", class: "omafire-switch", id});
+      control.addEventListener("change", () => apply(row, control.checked));
+      render = () => { control.checked = row.read(); };
     } else if (row.kind === "choice") {
       control = h("div", {class: "omafire-seg", role: "group", "aria-labelledby": `${id}-label`});
       const buttons = row.options.map(([value, text]) => {
@@ -355,27 +401,25 @@
       };
     }
 
-    box.append(label, control);
-    if (row.hint) {
-      box.append(h("span", {class: "omafire-hint"}, row.hint));
-    }
+    const needs = h("span", {class: "omafire-needs"});
+    box.append(label, control, needs);
     renderers.push(() => {
       render();
       const enabled = !row.when || row.when();
       box.toggleAttribute("disabled", !enabled);
-      for (const el of control.querySelectorAll("button, input")) {
-        el.disabled = !enabled;
-      }
-      if (control.localName === "moz-toggle") {
-        control.disabled = !enabled;
-      }
+      control.hidden = !enabled;
+      needs.hidden = enabled;
+      needs.textContent = enabled ? "" : typeof row.needs === "function" ? row.needs() : `needs ${row.needs}`;
     });
     return box;
   }
 
-  function keysText() {
+  // The chords as they are bound now: what each does, and its keys.
+  function renderKeys(box) {
     const keys = window.OmafireKeys?.describe?.() ?? [];
-    return keys.length ? "Shortcuts\n" + keys.join("\n") : "";
+    box.replaceChildren(...keys.map(({chord, label}) =>
+      h("div", {class: "omafire-row"}, h("span", {}, label), h("span", {}, chord))));
+    box.previousElementSibling.hidden = !keys.length;
   }
 
   let view = null;
@@ -384,21 +428,19 @@
       return view;
     }
     loadStyle();
-    loadToggle();
     view = document.createXULElement("panelview");
     view.id = VIEW_ID;
     view.className = "PanelUI-subView";
     view.setAttribute("title", "Omafire");
-    const body = h("div", {class: "omafire-body"});
+    // (a subview scrolls only in its .panel-subview-body)
+    const body = h("div", {class: "omafire-body panel-subview-body"});
     for (const row of ROWS) {
       body.append(buildRow(row));
     }
-    const keys = h("p", {class: "omafire-keys"});
-    body.append(keys);
-    renderers.push(() => { keys.textContent = keysText(); });
+    const keys = h("div", {class: "omafire-keys"});
+    body.append(h("h2", {class: "omafire-heading"}, "Shortcuts"), keys);
+    renderers.push(() => renderKeys(keys));
 
-    const footer = document.createXULElement("vbox");
-    footer.className = "panel-subview-body";
     const all = document.createXULElement("toolbarbutton");
     all.className = "subviewbutton";
     all.setAttribute("label", "All Omafire preferences…");
@@ -406,9 +448,7 @@
       PanelUI.hide();
       switchToTabHavingURI("about:config?filter=omafire.", true);
     });
-    footer.append(all);
-
-    view.append(body, document.createXULElement("toolbarseparator"), footer);
+    view.append(body, document.createXULElement("toolbarseparator"), all);
     view.addEventListener("ViewShowing", renderAll);
     document.getElementById("appMenu-multiView").append(view);
     return view;
@@ -418,6 +458,16 @@
     for (const render of renderers) {
       render();
     }
+  }
+
+  // The app menu holds its subviews to its own height; this one is taller,
+  // and shows whole (it scrolls only where the screen is shorter).
+  function slideIn(anchor) {
+    const main = document.getElementById("appMenu-mainView")
+      ?? document.querySelector('#appMenu-multiView [lockpanelvertical="true"]');
+    main?.removeAttribute("lockpanelvertical");
+    view.addEventListener("ViewShown", () => main?.setAttribute("lockpanelvertical", "true"), {once: true});
+    PanelUI.showSubView(VIEW_ID, anchor);
   }
 
   // The app menu's main view is built from a template the first time the
@@ -437,7 +487,7 @@
     button.setAttribute("closemenu", "none");
     button.addEventListener("command", () => {
       buildView();
-      PanelUI.showSubView(VIEW_ID, button);
+      slideIn(button);
     });
     settings.after(button);
   }
@@ -445,14 +495,25 @@
   async function open() {
     buildView();
     const panel = PanelUI.panel;
-    if (panel.state !== "open") {
-      // A subview can only slide in once the main view has finished showing.
-      const shown = new Promise(r => panel.addEventListener("ViewShown", r, {once: true}));
+    // A subview can only slide in once the main view has finished showing.
+    // (while the window is being laid out anew, a popup can be turned away)
+    for (let tries = 0; panel.state !== "open" && tries < 5; tries++) {
+      const over = new Promise(r => {
+        for (const type of ["ViewShown", "popuphidden"]) {
+          panel.addEventListener(type, r, {once: true});
+        }
+      });
       PanelUI.show();
-      await shown;
+      await over;
+      if (panel.state !== "open") {
+        await new Promise(r => setTimeout(r, 120));
+      }
+    }
+    if (panel.state !== "open") {
+      return;
     }
     addMenuEntry();
-    PanelUI.showSubView(VIEW_ID, document.getElementById(BUTTON_ID));
+    slideIn(document.getElementById(BUTTON_ID));
   }
 
   // Live: a keybinding, about:config or another window changes a pref

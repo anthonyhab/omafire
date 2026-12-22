@@ -13,6 +13,9 @@
 //      Firefox (its omni.ja, from $OMAFIRE_FIREFOX or /usr/lib/firefox): a
 //      renamed one is dropped silently. Skipped where there is no Firefox
 //      (CI); extension sheets set their extensions' own variables.
+//   5. So does every id, class, custom element and attribute a selector
+//      names, or one of our chrome scripts writes it: a rule for something
+//      Firefox no longer has matches nothing, silently.
 // Usage: node scripts/lint.mjs   (exit 1 on any finding)
 
 import { execFileSync } from "node:child_process";
@@ -100,17 +103,18 @@ const firefox = process.env.OMAFIRE_FIREFOX || "/usr/lib/firefox";
 const omni = [join(firefox, "omni.ja"), join(firefox, "browser", "omni.ja")].filter(existsSync);
 let checkedFirefox = false;
 if (omni.length) {
-  let sources = "";
-  for (const ja of omni) {
+  const unpack = (...globs) => omni.map((ja) => {
     try {
-      sources += execFileSync("unzip", ["-p", ja, "*.css", "*.js", "*.mjs", "*.xhtml", "*.html"],
+      return execFileSync("unzip", ["-p", ja, ...globs],
         { maxBuffer: 1 << 30, stdio: ["ignore", "pipe", "ignore"] }).toString();
     } catch (e) {
       // (unzip exits 1 on omni.ja's offset warning, with the output intact)
       if (!e.stdout?.length) throw e;
-      sources += e.stdout.toString();
+      return e.stdout.toString();
     }
-  }
+  }).join("\n");
+  const markup = unpack("*.js", "*.mjs", "*.xhtml", "*.html");
+  const sources = markup + unpack("*.css");
   const own = /^--(oc|omafire|omarchy)-/;
   const seen = new Set();
   for (const file of files.filter((f) => !f.startsWith(join("src", "extensions")))) {
@@ -123,9 +127,29 @@ if (omni.length) {
         findings.push(`${file}:${src.slice(0, m.index).split("\n").length}: ${prop} is not a Firefox variable (${firefox})`);
     }
   }
+  // (only the names Firefox writes count, not those its own sheets match;
+  // the listed ones are set in C++ or put together at run time)
+  const scripts = join(root, "..", "chrome");
+  const ours = !existsSync(scripts) ? "" : readdirSync(scripts, { recursive: true })
+    .filter((f) => /\.(js|mjs|html)$/.test(f)).map((f) => readFileSync(join(scripts, f), "utf8")).join("\n");
+  const names = new Set((markup + ours).match(/[\w-]+/g));
+  for (const n of ["chromehidden", "icon-foxy"]) names.add(n);
+  const NAME = /[#.]([A-Za-z_][\w-]*)|\[([\w-]+)|(?<![\w-:.#"[])([a-z][a-z0-9]*-[\w-]+)(?![\w-]*[("=])/g;
+  for (const file of files.filter((f) => !f.startsWith(join("src", "extensions")))) {
+    const src = stripAtBlocks(stripComments(readFileSync(join(root, file), "utf8")));
+    for (const m of src.matchAll(/([^{};]+)\{/g)) {
+      const at = m.index + m[1].length - m[1].trimStart().length;
+      if (m[1].trimStart().startsWith("@")) continue;
+      for (const n of m[1].replace(/"[^"]*"/g, '""').matchAll(NAME)) {
+        const name = n[1] ?? n[2] ?? n[3];
+        if (!names.has(name))
+          findings.push(`${file}:${src.slice(0, at).split("\n").length}: nothing in Firefox is named ${name} (${firefox})`);
+      }
+    }
+  }
   checkedFirefox = true;
 }
 
 for (const f of findings) console.error(f);
 if (findings.length) process.exit(1);
-console.log(`lint: ${files.length} files ok${checkedFirefox ? ", Firefox variables checked" : ""}`);
+console.log(`lint: ${files.length} files ok${checkedFirefox ? ", Firefox variables and names checked" : ""}`);

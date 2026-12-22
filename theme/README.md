@@ -10,7 +10,7 @@ card. Colors follow the current Omarchy theme live through
 [Omafire](https://github.com/cover/omafox).
 
 Requires **Firefox 159 or newer with Nova** (`browser.nova.enabled`, which
-omafire setup turns on). The test matrix passes on 159.0.1 and 160.0; later
+omafire setup turns on). The test matrix passes on 159.0.1, 160.0 and 162.0.2; later
 versions install but are untested until the matrix passes on them. Older layouts are not
 supported.
 
@@ -92,7 +92,8 @@ rounding, border width, and active/inactive border colors).
 ## Rules
 
 These keep a small theme small. `node scripts/lint.mjs` checks the first two,
-and that every Firefox variable rule 3 sets exists in the installed Firefox.
+and that every variable rule 3 sets and every name a selector uses exist in
+the installed Firefox (DEC-116).
 
 1. **Every declaration is `!important`**, except `--oc-*` token definitions.
    userChrome is a user-origin sheet; without `!important` Firefox's own
