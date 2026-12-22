@@ -94,7 +94,7 @@
       & > .urlbarView-background {
         animation: oc-glass-unroll var(--oc-console-in) var(--oc-ease-enter) !important;
       }
-      & > .urlbarView-body-outer {
+      & > :is(.urlbarView-results, moz-urlbar-slot) {
         animation: oc-unroll var(--oc-console-in) var(--oc-ease-enter) !important;
       }
     }
@@ -184,8 +184,7 @@
       backface-visibility: hidden !important;
     }
 
-    & #statuspanel-label,
-    & split-view-footer {
+    & #statuspanel-label {
       backdrop-filter: blur(8px) !important;
     }
   }

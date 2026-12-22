@@ -87,56 +87,85 @@ button[aria-pressed="true"]:not(:hover) > .button-background {
   --sidebar-background-color: var(--oc-panel) !important;
   background-color: var(--oc-panel) !important;
   color: var(--oc-text) !important;
+  /* (Nova edges its floating card with a clear pixel; the panel is flush) */
+  border: 0 !important;
 }
 
-#sidebar-header {
-  border-bottom: 1px solid var(--oc-line) !important;
-  padding: 6px var(--oc-gap) !important;
-}
-
-/* An extension's sidebar: its page starts three units in, the panel
- * header's title with it (Firefox's --space-large, 13.33px, falls
- * between pixels). Extension pages can't read the tokens, so the unit is
- * the one they can match (Cinder's panel pads 12px). */
+/* An extension's page is on the panel, like History's document: its
+ * frame's window would paint Firefox's stock window grey over it, and
+ * give it the system's sidebar text (-moz-sidebartext: white from a dark
+ * GTK theme on a light Omarchy one). */
 @-moz-document url("chrome://browser/content/webext-panels.xhtml") {
-  /* (the frame's window paints Firefox's stock window grey over the
-   * panel; History's document is clear, and so is this one) */
-  /* (and its text is the system's sidebar text, -moz-sidebartext: white
-   * from a dark GTK theme on a light Omarchy one; History's document takes
-   * the theme's) */
   #webextpanels-window {
     background: transparent !important;
     color: var(--oc-text) !important;
     --sidebar-text-color: var(--oc-text) !important;
   }
+}
 
-  /* (History's page pads the header's box by --space-large and the
-   * header pulls itself up by as much; this frame doesn't pad it, so
-   * without the pull the title sits where History's does) */
-  sidebar-panel-header {
-    padding-inline: calc(var(--oc-u) * 3) !important;
-    margin-block-start: 0 !important;
+/* The panel's header is a stretch of the window's head band: one bar tall,
+ * its rule on the navigation row's rule, its title a label rather than a
+ * bold sans headline. Every panel (and, before Firefox moved it to the
+ * window, every panel's document) has the one element; its parts are in
+ * its shadow tree, which a user sheet reaches. */
+sidebar-panel-header {
+  box-sizing: border-box !important;
+  height: var(--oc-head) !important;
+  margin: 0 !important;
+  padding: 0 var(--oc-inset) 0 calc(var(--oc-u) * 4) !important;
+  border-bottom: 1px solid var(--oc-line) !important;
+}
+
+.sidebar-panel-heading {
+  height: 100% !important;
+  font-family: var(--oc-font) !important;
+  font-size: var(--oc-font-size) !important;
+
+  > .sidebar-panel-title {
+    margin: 0 !important;
+    font: inherit !important;
+  }
+
+  > moz-button {
+    --button-size-icon: calc(var(--oc-button) - 1px) !important;
+    --button-min-height: calc(var(--oc-button) - 1px) !important;
   }
 }
 
-/* ---- column edge ------------------------------------------------------
+/* ---- column and panel edges --------------------------------------------
  *
  * Where the page sits flush against the tab column (no floating card), a
  * hairline on the column's page-facing edge separates the two surfaces,
  * as in Zed or VS Code; the quake console then slides down against a
- * ruled edge instead of blending into the column. The card layouts
- * (single sidebar, omafire.chrome-gap) already separate by their gap.
- * F11 folds the column to nothing while the toolbox is hidden; its edge
- * goes with it rather than ruling the screen's edge. */
+ * ruled edge instead of blending into the column. An open panel, between
+ * the two, ends the same way. The card layouts (single sidebar,
+ * omafire.chrome-gap) already separate by their gap. F11 folds the column
+ * to nothing while the toolbox is hidden; its edge goes with it rather
+ * than ruling the screen's edge. */
 @media -moz-pref("sidebar.verticalTabs") and (not -moz-pref("omafire.layout", "sidebar")) and (not -moz-pref("omafire.chrome-gap")) {
   :root:not([inDOMFullscreen], [fullscreenNavToolboxHidden]) #sidebar-container {
     --oc-column-edge: 1px;
     border-inline-end: var(--oc-column-edge) solid var(--oc-line-strong) !important;
   }
 
+  #sidebar-box {
+    border-inline-end: 1px solid var(--oc-line-strong) !important;
+  }
+
+  /* (the panel's handle straddles its edge, not a strip of its own) */
+  #sidebar-splitter {
+    margin-inline: calc(var(--splitter-width) / -2) !important;
+    background: transparent !important;
+  }
+
   @media not -moz-pref("sidebar.position_start") {
     :root:not([inDOMFullscreen], [fullscreenNavToolboxHidden]) #sidebar-container {
       border-inline-start: var(--oc-column-edge) solid var(--oc-line-strong) !important;
+      border-inline-end: none !important;
+    }
+
+    #sidebar-box {
+      border-inline-start: 1px solid var(--oc-line-strong) !important;
       border-inline-end: none !important;
     }
   }
@@ -234,5 +263,50 @@ button[aria-pressed="true"]:not(:hover) > .button-background {
     --button-text-color: var(--oc-text-dim) !important;
     --button-text-color-hover: var(--oc-text) !important;
     --button-text-color-active: var(--oc-text) !important;
+  }
+}
+
+/* ---- pin promo --------------------------------------------------------
+ *
+ * Until the first tab is pinned, Firefox shows where to drop one: a violet
+ * card of violet discs. The place stays a dashed outline, on the hairline
+ * and clear, its tiles square like the pinned tiles they stand for; the
+ * fox keeps its colours. */
+.pinned-tabs-promo {
+  --promo-background-color-vibrant: transparent !important;
+  --promo-heading-text-color-vibrant: var(--oc-text) !important;
+  --promo-message-text-color-vibrant: var(--oc-text) !important;
+  --promo-border-color: var(--oc-line-strong) !important;
+  --promo-border: 1px dashed var(--oc-line-strong) !important;
+  --promo-border-radius: var(--oc-radius-small) !important;
+  margin: var(--oc-inset) !important;
+  font-family: var(--oc-font) !important;
+  font-size: var(--oc-label-size) !important;
+
+  & .icon-cell {
+    height: var(--oc-pinned) !important;
+    border-radius: var(--oc-radius-small) !important;
+    background: none !important;
+
+    &:not(.icon-foxy) > img {
+      fill: var(--oc-text-dim) !important;
+      stroke: var(--oc-text-dim) !important;
+      width: var(--oc-icon) !important;
+      height: var(--oc-icon) !important;
+    }
+  }
+
+  & .icon-foxy > img {
+    height: 100% !important;
+  }
+}
+
+/* (moz-promo's own shadow tree: every promo Firefox shows in the window) */
+.container > .text-container {
+  padding: var(--oc-u) !important;
+
+  & > .heading {
+    margin: 0 !important;
+    font: var(--oc-label-size) / 16px var(--oc-font) !important;
   }
 }

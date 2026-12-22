@@ -10,16 +10,15 @@
 #mainPopupSet :is(menupopup, panel, panelview)
   :is(menu, menuitem, toolbarbutton, toolbaritem, label, description, input,
       checkbox, radio, button, moz-button, richlistitem, menulist, select,
-      .toolbarbutton-text, .menu-iconic-text, .menu-accel),
+      .toolbarbutton-text, .menu-accel),
 #navigator-toolbox :is(toolbarbutton, toolbaritem, label, .toolbarbutton-text):not(.toolbarbutton-badge),
-#sidebar-box :is(label, description, #sidebar-title),
+#sidebar-box :is(label, description),
 #tabbrowser-tabs .tab-group-label {
   font-family: var(--oc-font) !important;
   font-size: var(--oc-font-size) !important;
 }
 
-findbar :is(label, description, checkbox, input, .findbar-textbox),
-#sidebar-header {
+findbar :is(label, description, checkbox, input, .findbar-textbox) {
   font-family: var(--oc-font) !important;
   font-size: var(--oc-font-size) !important;
 }

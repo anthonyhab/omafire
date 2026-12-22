@@ -6,18 +6,16 @@
 #
 #   export FXLAB_STATE=$(mktemp -d)
 #   fxlab up --port <free> --output new --theme $PWD/theme --scripts $PWD/chrome \
-#     [--pref ui.textScaleFactor=125]
-#   tests/launcher/sweep.sh --size 900x700 OUTDIR
+#     [--size 900x700] [--pref ui.textScaleFactor=125]
+#   tests/launcher/sweep.sh OUTDIR
 #
 # Runs uidensity 0 and 1; writes <layout>.json/.png and <layout>.states.json/
 # .png per density under OUTDIR; exits 1 if any cell fails.
 set -uo pipefail
 
-FXLAB=${FXLAB:-$HOME/Projects/omarchy-firefox-bundle/tools/fxlab}
+FXLAB=${FXLAB:-$(git -C "$(dirname "${BASH_SOURCE[0]}")" rev-parse --show-toplevel)/../tools/fxlab}
 HERE=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
-SIZE=
-if [[ ${1:-} == --size ]]; then SIZE=$2; shift 2; fi
-OUT=${1:?usage: sweep.sh [--size WxH] OUTDIR}
+OUT=${1:?usage: sweep.sh OUTDIR}
 mkdir -p "$OUT"
 F() { "$FXLAB" "$@"; }
 
@@ -26,15 +24,6 @@ F() { "$FXLAB" "$@"; }
 [[ -n ${FXLAB_STATE:-} ]] || { echo "sweep.sh: set FXLAB_STATE to your own fxlab session" >&2; exit 2; }
 mode=$(F status | python3 -c 'import json,sys; print(json.load(sys.stdin).get("mode", ""))') || exit 2
 [[ $mode == host || $mode == vm ]] || { echo "sweep.sh: session mode '$mode' is not host or vm" >&2; exit 2; }
-
-# fxlab up has no window size: resize its headless output directly.
-if [[ -n $SIZE ]]; then
-  output=$(python3 -c 'import json,os,sys; print(json.load(open(os.environ["FXLAB_STATE"] + "/session.json"))["output"])')
-  rt=/tmp/test-launch-rt-$(id -u)
-  XDG_RUNTIME_DIR=$rt WAYLAND_DISPLAY=wayland-1 swaymsg -s "$(find "$rt" -maxdepth 1 -name 'sway-ipc.*.sock' -print -quit)" \
-    output "$output" mode "$SIZE" >/dev/null
-  F settle 1000 >/dev/null
-fi
 
 # Long-titled fixture pages over http (file:// pages get no switch-to-tab).
 fixtures=$(mktemp -d)
@@ -64,7 +53,7 @@ const P = Services.prefs;
 P.setStringPref("omafire.layout", "$2"); P.setBoolPref("sidebar.verticalTabs", $3);
 P.setBoolPref("omafire.compact", false); P.setBoolPref("sidebar.position_start", true);
 ${5:-}
-if ("$4") P.setStringPref("omafire.launcher", "$4"); else P.clearUserPref("omafire.launcher");
+P.setStringPref("omafire.launcher", "${4:-drop}");
 JS
   F hover 450,"$(F eval 'innerHeight - 10')" >/dev/null 2>&1
   F settle 700 >/dev/null
